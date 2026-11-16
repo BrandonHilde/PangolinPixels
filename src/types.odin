@@ -145,6 +145,31 @@ Tool :: enum {
 	Onion,
 }
 
+// Which tools belong together: the + menu of a tool group lists them kind by kind, and a tool added to a group goes
+// in beside its relatives (group_order.odin).
+TOOL_KIND := [Tool]int {
+	.Pencil         = 0,
+	.Spray          = 0,
+	.Eraser         = 0,
+	.Line           = 1,
+	.Rect           = 1,
+	.Ellipse        = 1,
+	.Curve          = 1,
+	.Bucket         = 2,
+	.Picker         = 2,
+	.Select_Rect    = 3,
+	.Select_Ellipse = 3,
+	.Lasso          = 3,
+	.Wand           = 3,
+	.Move           = 4,
+	.Hand           = 5,
+	.Zoom           = 5,
+	.Grid           = 6,
+	.Symmetry       = 6,
+	.Tiling         = 6,
+	.Onion          = 6,
+}
+
 TOOL_NAMES := [Tool]string {
 	.Pencil         = "Pencil (B)",
 	.Eraser         = "Eraser (E)",

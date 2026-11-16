@@ -16,6 +16,8 @@ for building it yourself, [DEVELOPING.md](DEVELOPING.md).
   Click a group's keycap to assign a hotkey, rename or remove it, or give it **its own brush settings** (size, shape,
   pixel-perfect, fill, pattern, ink, spray density), loaded whenever one of its tools is picked; a dot marks such groups.
   Or choose **Use for pen eraser**: the pen's eraser end then uses that group's tool (one group at most).
+  Drag a group by its header to move it up or down the toolbar. The + menu lists tools kind by kind (drawing, shapes,
+  fill, selection, move, view, switches), and a tool added to a group goes in beside the group's tools of the same kind.
   Right-click an item to remove it. Groups are remembered between sessions.
 - **Workspaces** (Workspaces menu): switch the whole tool set-up at once. Built in: Default, Animation, Tiles (grid,
   tiling and snapping) and Shading (a pixel-perfect line art group, a shading group with its own brush, dither
@@ -34,6 +36,8 @@ for building it yourself, [DEVELOPING.md](DEVELOPING.md).
 - **File browser**: the switch at the right of the timeline's bar shows the timeline, shows thumbnails of a folder's
   images and projects, or hides the panel. Drag a thumbnail onto the canvas to add it as a layer where you drop it, or
   onto the tab bar to open it as a new sprite (double-click does that too). Double-click a folder to go into it.
+  Right-click a file or folder to open it, show it in the system's file manager or copy its path; right-click the empty
+  space to open the folder being browsed in the file manager.
 - **Grid and snapping**: a custom grid (size and offset) that marquee selections and rectangle / ellipse shapes snap to
   in whole cells, line ends to grid crossings, and moves (drag or arrow keys) in whole cells while Snap to Grid is on
   (Ctrl+Shift+;). Snapping only applies while a tool is in use.
@@ -43,7 +47,10 @@ for building it yourself, [DEVELOPING.md](DEVELOPING.md).
 - **Selections**: add / subtract / intersect (Shift / Alt), move with content (Alt = copy), cut / copy / paste, flip,
   invert, crop to selection.
 - **Color**: HSV picker, RGB sliders, hex entry, alpha, per-sprite palettes with presets (DB32, PICO-8, Sweetie 16,
-  Endesga 32, Game Boy, ...), palette from sprite, GIMP `.gpl` import/export, recently painted colors.
+  Endesga 32, Game Boy, ...), palette from sprite, GIMP `.gpl` import/export, recently painted colors. The palette's
+  **Presets** menu pastes colors copied as text (web colors: `#264653`, `#f80`, `rgb(42, 157, 143)`, `hsl(...)`, names
+  such as `teal`, in any list, stylesheet or JSON), copies the palette as hex codes, and saves it as a preset of your
+  own (kept as `.gpl` files in the `palettes` folder next to the settings), listed in the same menu to bring back or delete.
 - **Layer filters**: non-destructive, reorderable filter stack per layer ("Add Filter" under the palette): brightness, contrast, hue,
   saturation, invert, grayscale, sepia, posterize, threshold, and a **Palette Filter** that remaps every color to the nearest
   color of the current palette (perceptual distance), with adjustable strength. Saved in `.pxl`, applied to export,

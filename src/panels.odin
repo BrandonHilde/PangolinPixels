@@ -329,11 +329,12 @@ panel_toolbar :: proc() {
 	rem_g, rem_t := -1, -1
 	cur_group := current_group()
 	for &g, gi in tool_groups {
-		oui.element(uictx, fmt.tprintf("g%d", gi), "tool-group", {class = g.pen_eraser ? "eraser" : ""})
+		gclass := fmt.tprintf("%s %s", g.pen_eraser ? "eraser" : "", group_drag_class(gi, len(tool_groups)))
+		gnode := oui.element(uictx, fmt.tprintf("g%d", gi), "tool-group", {class = gclass})
 		// header: the name on the left, the hotkey as a keycap on the right
 		// (click the keycap for options; right-click the header for rename / remove)
 		hdr := oui.element(uictx, "head", "group-head")
-		oui_tip(hdr, {group_title(&g), "A tool group: tools, switches, colors or dither patterns kept together. Right-click here to rename or remove it."})
+		oui_tip(hdr, {group_title(&g), "A tool group: tools, switches, colors or dither patterns kept together. Drag here to move the group up or down; right-click to rename or remove it."})
 		oui.label(uictx, "title", group_title(&g), {class = "group-title"})
 		if g.own {
 			dot := oui.element_leaf(uictx, "own", "own-dot", {interactive = true})
@@ -346,6 +347,7 @@ panel_toolbar :: proc() {
 		oui.end(uictx)
 		oui_tip(kc, {"Group hotkey", "Press this key to pick the group's last tool, and again to step through its tools. In a color or pattern group it steps through those instead. Click for options."})
 		oui.end(uictx)
+		group_drag_track(gi, gnode, hdr, kc)
 		bid := make_id({}, fmt.tprintf("grpbadge%d", gi))
 		if kc.clicked {
 			popup_begin(bid, oui_rect(kc), 120)
@@ -439,11 +441,7 @@ panel_toolbar :: proc() {
 				popup_grid(5)
 				if !is_colors && !is_patterns {
 					popup_column("Tools")
-					for tool in Tool {
-						if !tool_group_has(&g, tool) {
-							popup_item_icon(TOOL_NAMES[tool], int(tool), TOOL_ICONS[tool], TOOL_HELP[tool])
-						}
-					}
+					popup_tools_by_kind(proc(t: Tool, g: rawptr) -> bool {return !tool_group_has((^Tool_Group)(g), t)}, &g)
 				}
 				if !is_tools && !is_patterns {
 					popup_column("Colors")
@@ -474,7 +472,7 @@ panel_toolbar :: proc() {
 				}
 				switch {
 				case v < 100:
-					append(&g.tools, Tool(v))
+					tool_list_insert(&g.tools, Tool(v))
 					if !tool_is_toggle(Tool(v)) && (len(g.tools) == 1 || tool_is_toggle(g.last)) do g.last = Tool(v)
 				case v >= 300:
 					append(&g.patterns, Pattern(v - 300))
@@ -506,6 +504,8 @@ panel_toolbar :: proc() {
 		} else {
 			tool_group_remove(rem_g)
 		}
+	} else if from, to, moved := group_drag_update(len(tool_groups)); moved {
+		tool_group_move(from, to)
 	}
 	if len(tool_groups) < MAX_TOOL_GROUPS {
 		if obutton("+ New Group", 0, {"", "Add an empty tool group below the others."}, id = "new-group") {
@@ -762,9 +762,10 @@ panel_right :: proc() {
 	oui.element(uictx, "palette-head", "row", {id = "palette-head", class = "panel-head"})
 	otext("t", "Palette", "dim", {"Palette", "This sprite's own set of colors, saved with it. Click a swatch to draw with it, right-click for the background color."})
 	oui.element_leaf(uictx, "spacer", "spacer")
-	if obutton("Presets", 50, {"", "Replace this sprite's palette with a ready-made one."}) {
+	if obutton("Presets", 50, {"", "Paste colors copied as text (hex codes, rgb(), color names), save this palette as a preset of your own, or replace it with a saved or ready-made one."}) {
 		r := oui_rect(oui_last)
 		popup_begin(PALETTE_PRESET_ID, r, 120)
+		palette_menu_items("palette")
 		for p in Palette_Preset {
 			popup_item(PALETTE_PRESET_NAMES[p], int(p), tip = "Replace this sprite's palette with this one.")
 		}
@@ -789,9 +790,25 @@ panel_right :: proc() {
 	}
 	oui.end(uictx)
 	if ui.popup_result_id == PALETTE_PRESET_ID {
-		palette_set_preset(d, Palette_Preset(ui.popup_result_val))
+		v := ui.popup_result_val
 		ui.popup_result_id = 0
+		if palette_menu_owns(v) {
+			act, cols := palette_menu_pick(v, d.palette[:])
+			switch act {
+			case .None:
+			case .Replace:
+				clear(&d.palette)
+				fallthrough
+			case .Add:
+				for c in cols do if len(d.palette) < PALETTE_MAX do append(&d.palette, Color{c.r, c.g, c.b, 255})
+				d.pal_sel = clamp(d.pal_sel, 0, max(len(d.palette) - 1, 0))
+				d.modified = true
+			}
+		} else {
+			palette_set_preset(d, Palette_Preset(v))
+		}
 	}
+	palette_menu_frame()
 	// as many rows as the palette needs, up to PAL_MAX_ROWS (scrolled with the wheel beyond that)
 	cols := max((palette_area_w - 4) / PAL_CELL, 1)
 	rows := clamp(i32((len(d.palette) + int(cols) - 1) / int(cols)), 1, PAL_MAX_ROWS)

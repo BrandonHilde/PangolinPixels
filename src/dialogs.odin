@@ -28,6 +28,7 @@ Dialog_Kind :: enum {
 	Group_Rename,
 	Workspaces,
 	UI_Scale,
+	Palette_Save,
 }
 
 Dialog :: struct {
@@ -57,7 +58,7 @@ dialog_open :: proc(k: Dialog_Kind) {
 		msg_text  = dialog.msg_text,
 	}
 	switch k {
-	case .None, .Message, .Shortcuts, .About, .Confirm, .Pixelate, .Group_Rename, .UI_Scale:
+	case .None, .Message, .Shortcuts, .About, .Confirm, .Pixelate, .Group_Rename, .UI_Scale, .Palette_Save:
 	case .Workspaces:
 		ws_refresh()
 		for e, i in ws_entries {
@@ -207,6 +208,8 @@ dialogs_run :: proc() {
 		dlg_canvas_bg()
 	case .Group_Rename:
 		dlg_group_rename()
+	case .Palette_Save:
+		dlg_palette_save()
 	case .Workspaces:
 		dlg_workspaces()
 	case .UI_Scale:

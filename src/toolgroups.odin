@@ -297,6 +297,18 @@ tool_group_remove :: proc(gi: int) {
 	ordered_remove(&tool_groups, gi)
 }
 
+// Moves the group at `from` to `to` (dragged by its header); what points at groups follows.
+tool_group_move :: proc(from, to: int) {
+	if from == to || from < 0 || to < 0 || from >= len(tool_groups) || to >= len(tool_groups) do return
+	brush_sync() // the live brush settings go back to the group they belong to first
+	g := tool_groups[from]
+	ordered_remove(&tool_groups, from)
+	inject_at(&tool_groups, to, g)
+	active_group = group_index_moved(active_group, from, to)
+	color_link_g = group_index_moved(color_link_g, from, to)
+	group_key_wait = -1
+}
+
 tool_groups_clear :: proc() {
 	group_enter(-1)
 	color_link_clear()
