@@ -547,6 +547,7 @@ panel_color_chips :: proc(r: Rect) {
 // ---------------------------------------------------------------------------
 
 INK_NAMES := [?]string{"Ink: Normal", "Ink: Replace", "Ink: Lock A"}
+PRESSURE_NAMES := [?]string{"Pen: off", "Pen: size", "Pen: opacity", "Pen: both"}
 TILE_NAMES := [?]string{"Tile: off", "Tile: X", "Tile: Y", "Tile: X+Y"}
 
 pattern_names :: proc() -> []string {
@@ -579,6 +580,12 @@ panel_options :: proc() {
 		}
 		if nv, ch := ocombo("ink", 74, INK_NAMES[:], int(opts.ink), {"Ink", "How paint meets the pixels: Normal blends by the color's alpha, Replace overwrites them, alpha included, and Lock A paints only on what is already drawn."}); ch {
 			opts.ink = Ink(nv)
+		}
+	}
+	pen_pressure :: proc() {
+		tip := Tip{"Pen pressure", "What pressing harder with a tablet pen changes: the brush size (from 1 pixel up to Size), the paint's opacity, both, or nothing. The pencil, eraser and spray use it. A mouse always paints at full size and opacity."}
+		if nv, ch := ocombo("pressure", 84, PRESSURE_NAMES[:], int(opts.pressure), tip); ch {
+			opts.pressure = Pressure(nv)
 		}
 	}
 	// one preset list for all the drawing tools, as they share the brush settings
@@ -615,10 +622,12 @@ panel_options :: proc() {
 		size_slider()
 		ocheck("Pixel-perfect", &opts.pixel_perf, {"", "Remove the extra pixel at L-shaped corners while drawing, so a one pixel line stays clean."})
 		ink_pattern()
+		pen_pressure()
 	case .Eraser:
 		brush_presets()
 		size_slider()
 		ink_pattern()
+		pen_pressure()
 	case .Line:
 		brush_presets()
 		size_slider()
@@ -640,6 +649,7 @@ panel_options :: proc() {
 		size_slider()
 		oslider("Density", 90, &opts.spray_dens, 1, 100, {"Spray density", "How many dots each moment of spraying scatters. The brush size sets how far they spread."})
 		ink_pattern()
+		pen_pressure()
 	case .Bucket:
 		oslider("Tolerance", 100, &opts.tolerance, 0, 255, {"Tolerance", "How far a color may be from the one you click and still be filled. 0 takes only exact matches."})
 		ocheck("Contiguous", &opts.contiguous, {"", "On: fill only pixels connected to the one you click. Off: fill every matching pixel on the layer."})

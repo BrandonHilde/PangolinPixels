@@ -306,6 +306,11 @@ Stroke :: struct {
 	was_mod:  bool,
 	pp_pts:   [dynamic]IVec, // pixel-perfect history
 	hits:     []u16, // how many times each pixel was painted by this stroke
+	// tablet pen pressure (stroke_pressure): the brush size and paint strength right now, and the
+	// strongest paint each pixel has had in this stroke, so a lighter touch over it never weakens it
+	size:     int,
+	amt:      u8,
+	amts:     []u8,
 }
 
 stroke: Stroke
@@ -339,6 +344,9 @@ stroke_begin :: proc(erase: bool, col, col2: Color) -> bool {
 	stroke.pix = cel_write(doc, stroke.layer, stroke.frame)
 	stroke.orig = slice.clone(stroke.pix)
 	stroke.hits = make([]u16, len(stroke.pix))
+	stroke.amts = make([]u8, len(stroke.pix))
+	stroke.size = opts.brush_size
+	stroke.amt = 255
 	stroke.col = col
 	stroke.col2 = col2
 	if !erase {
@@ -362,8 +370,10 @@ stroke_end :: proc() {
 	}
 	delete(stroke.orig)
 	delete(stroke.hits)
+	delete(stroke.amts)
 	stroke.orig = nil
 	stroke.hits = nil
+	stroke.amts = nil
 	stroke.pix = nil
 }
 
@@ -372,6 +382,9 @@ stroke_reset :: proc() {
 	copy(stroke.pix, stroke.orig)
 	for &h in stroke.hits {
 		h = 0
+	}
+	for &a in stroke.amts {
+		a = 0
 	}
 	clear(&stroke.pp_pts)
 	stroke.changed = false
@@ -437,27 +450,32 @@ plot_one :: proc(x0, y0: int) {
 	}
 	col := alt ? stroke.col2 : stroke.col
 	o := stroke.orig[i]
+	amt := max(stroke.amts[i], stroke.amt)
+	k := f32(amt) / 255 // paint strength: below 1 only with pen pressure on opacity
 	n: Color
 	if stroke.erase {
-		if int(o.a) - int(stroke.col.a) <= 0 {
+		cut := int(stroke.col.a) * int(amt) / 255
+		if int(o.a) - cut <= 0 {
 			n = {}
 		} else {
 			n = o
-			n.a = u8(int(o.a) - int(stroke.col.a))
+			n.a = u8(int(o.a) - cut)
 		}
 	} else {
 		switch opts.ink {
 		case .Normal:
-			n = blend_px(o, col, 1, .Normal)
+			n = blend_px(o, col, k, .Normal)
 		case .Replace:
-			n = col
+			n = amt == 255 ? col : mix_px(o, col, k)
 		case .Lock_Alpha:
 			if o.a == 0 {
 				return
 			}
-			n = Color{col.r, col.g, col.b, o.a}
+			n = mix_px(o, col, k)
+			n.a = o.a
 		}
 	}
+	stroke.amts[i] = amt
 	if stroke.hits[i] < 65535 {
 		stroke.hits[i] += 1
 	}
@@ -480,6 +498,7 @@ restore_one :: proc(x0, y0: int) {
 	}
 	if stroke.hits[i] == 0 {
 		stroke.pix[i] = stroke.orig[i]
+		stroke.amts[i] = 0
 	}
 }
 
@@ -513,9 +532,17 @@ stroke_restore :: proc(x, y: int) {
 	doc.comp_dirty = true
 }
 
+// Every channel, alpha included, a fraction `k` of the way from `a` to `b`.
+mix_px :: proc(a, b: Color, k: f32) -> Color {
+	m :: proc(x, y: u8, k: f32) -> u8 {
+		return u8(f32(x) + (f32(y) - f32(x)) * k + 0.5)
+	}
+	return Color{m(a.r, b.r, k), m(a.g, b.g, k), m(a.b, b.b, k), m(a.a, b.a, k)}
+}
+
 // Stamp the current brush centred on (cx, cy).
 brush_stamp :: proc(cx, cy: int) {
-	n := opts.brush_size
+	n := stroke.size
 	if n <= 1 {
 		stroke_plot(cx, cy)
 		return
@@ -588,7 +615,7 @@ pp_add :: proc(p: IVec) {
 
 // Random speckle for the spray tool.
 stroke_spray :: proc(cx, cy: int) {
-	r := max(opts.brush_size, 2)
+	r := max(stroke.size, 2)
 	count := max(1, (r * r * opts.spray_dens) / 100)
 	for _ in 0 ..< count {
 		ang := rand.float32() * 2 * math.PI

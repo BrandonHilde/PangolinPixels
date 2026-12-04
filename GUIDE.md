@@ -43,7 +43,11 @@ for building it yourself, [DEVELOPING.md](DEVELOPING.md).
   (Ctrl+Shift+;). Snapping only applies while a tool is in use.
 - **Navigator**: the whole sprite at an integer zoom with the visible area marked; click or drag to move the view.
 - **Pen tablets**: Windows Ink (Wacom, Huion, Surface, ...) and Linux (SDL pen events) tablets drive the pointer
-  directly. The pen's eraser end erases with any drawing tool, or uses the tool of the group set to **Use for pen eraser**. Set `PANGOLIN_PEN_DEBUG=1` on Linux to print pen events.
+  directly. The pen's eraser end erases with any drawing tool, or uses the tool of the group set to **Use for pen eraser**.
+  **Pen pressure** (the **Pen:** list in the options bar of the pencil, eraser and spray) sets what pressing harder changes:
+  the brush size (from 1 pixel up to **Size**, the default), the paint's opacity, both, or nothing. Within one stroke a
+  lighter touch never weakens what a firmer one painted. Shapes and the mouse always use the full brush.
+  Set `PANGOLIN_PEN_DEBUG=1` on Linux to print pen events.
 - **Selections**: add / subtract / intersect (Shift / Alt), move with content (Alt = copy), cut / copy / paste, flip,
   invert, crop to selection.
 - **Color**: HSV picker, RGB sliders, hex entry, alpha, per-sprite palettes with presets (DB32, PICO-8, Sweetie 16,

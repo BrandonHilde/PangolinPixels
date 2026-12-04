@@ -46,6 +46,7 @@ prefs_save :: proc() {
 	fmt.sbprintf(&sb, "onion_next=%d\n", opts.onion_next)
 	fmt.sbprintf(&sb, "onion_alpha=%d\n", opts.onion_alpha)
 	fmt.sbprintf(&sb, "snap=%d\n", b2i(opts.snap))
+	fmt.sbprintf(&sb, "pressure=%d\n", int(opts.pressure))
 	fmt.sbprintf(&sb, "groups=%s\n", groups)
 	write_file(prefs_path(), transmute([]u8)strings.to_string(sb))
 }
@@ -117,6 +118,8 @@ prefs_load :: proc() {
 			opts.onion_alpha = clamp(val, 5, 100)
 		case "snap":
 			opts.snap = val != 0
+		case "pressure":
+			opts.pressure = Pressure(clamp(val, 0, len(Pressure) - 1))
 		}
 	}
 }

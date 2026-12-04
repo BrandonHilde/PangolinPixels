@@ -168,7 +168,39 @@ shape_corners :: proc(t: Tool, start, cur: IVec) -> (a, b: IVec) {
 	return
 }
 
+// Tablet pen pressure, smoothed so the brush size does not flicker between two sizes.
+@(private = "file")
+pen_p: f32
+
+// The stroke was started by the pen pressing on the tablet.
+@(private = "file")
+pen_stroke: bool
+
+// The brush size and paint strength of a freehand stroke (pencil, eraser, spray) for this stretch of it: as hard
+// as the pen presses, for what opts.pressure picks. A mouse, or Off, paints at full size and strength.
+stroke_pressure :: proc(first: bool) {
+	if first do pen_stroke = opts.pressure != .Off && pen_active() && pen.touching
+	stroke.size, stroke.amt = opts.brush_size, 255
+	if !pen_stroke do return
+	p: f32
+	if pen.touching {
+		p = clamp(pen.pressure, 0.05, 1)
+	} else {
+		// the pen has lifted, but the mouse release that ends the stroke comes a moment later: keep the
+		// lightest pressure rather than painting this last stretch at full size
+		p = 0.05
+	}
+	pen_p = first ? p : pen_p + (p - pen_p) * 0.5
+	if opts.pressure == .Size || opts.pressure == .Both {
+		stroke.size = clamp(int(math.round(f32(opts.brush_size) * pen_p)), 1, opts.brush_size)
+	}
+	if opts.pressure == .Opacity || opts.pressure == .Both {
+		stroke.amt = u8(pen_p * 255 + 0.5)
+	}
+}
+
 draw_shape :: proc(t: Tool, start, cur: IVec) {
+	stroke.size, stroke.amt = opts.brush_size, 255 // shapes ignore pen pressure
 	a, b := shape_corners(t, start, cur)
 	edge_plot := opts.brush_size > 1 ? brush_stamp : stroke_plot
 	switch t {
@@ -225,6 +257,7 @@ begin_drag :: proc(btn: int, p: IVec) {
 			drag.active = false
 			return
 		}
+		stroke_pressure(true)
 		if t == .Spray {
 			stroke_spray(p.x, p.y)
 		} else if ui.shift && doc.have_last_pt {
@@ -301,12 +334,14 @@ update_drag :: proc(p: IVec) {
 	switch drag.tool {
 	case .Grid, .Symmetry, .Tiling, .Onion: // switches are never the active tool
 	case .Pencil, .Eraser:
+		stroke_pressure(false)
 		if p != drag.last {
 			stroke_segment(drag.last.x, drag.last.y, p.x, p.y, false)
 			drag.last = p
 			doc.sel_last_pt = p
 		}
 	case .Spray:
+		stroke_pressure(false)
 		stroke_spray(p.x, p.y)
 		drag.last = p
 	case .Line, .Rect, .Ellipse:
@@ -534,6 +569,7 @@ curve_redraw :: proc() {
 		return
 	}
 	stroke_reset()
+	stroke.size, stroke.amt = opts.brush_size, 255
 	pts := curve_samples()
 	for q, i in pts {
 		if i == 0 {

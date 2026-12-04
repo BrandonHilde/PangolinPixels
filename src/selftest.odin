@@ -643,6 +643,7 @@ selftest :: proc() -> int {
 		doc = d
 	}
 
+	selftest_pressure()
 	check(icons_ok(), "the app icon is there at every size")
 	fmt.printf("== %d failures ==\n", fails)
 	return fails
@@ -1044,4 +1045,103 @@ selftest_files :: proc() {
 	files_clear()
 	delete(files_dir)
 	files_dir = ""
+}
+
+// Tablet pen pressure on the pencil, eraser and spray, with a pen faked in the shared pen state.
+@(private = "file")
+selftest_pressure :: proc() {
+	pd := doc_new(16, 16, "pressure")
+	append(&docs, pd)
+	saved_doc, saved_opts, saved_pen := doc, opts, pen
+	doc = pd
+	defer {
+		doc, opts, pen = saved_doc, saved_opts, saved_pen
+		cur_tool = .Pencil
+	}
+	black := Color{0, 0, 0, 255}
+	set_fg(black)
+	opts.pixel_perf, opts.brush_round, opts.pattern, opts.ink, opts.sym_x, opts.sym_y, opts.tile = false, false, .Solid, .Normal, false, false, .Off
+	press :: proc(p: f32) {
+		pen.seen, pen.in_range, pen.touching, pen.pressure = true, true, true, p
+	}
+	cur_tool = .Pencil
+	opts.brush_size = 5
+
+	// size: a light press paints a 1 pixel dot, a firm one the whole brush
+	opts.pressure = .Size
+	press(0.1)
+	begin_drag(0, {3, 3})
+	end_drag()
+	check(cel_px(pd, 0, 0, 3, 3).a == 255 && cel_px(pd, 0, 0, 4, 3).a == 0, "pressure: a light press paints a small brush")
+	press(1)
+	begin_drag(0, {10, 10})
+	end_drag()
+	check(cel_px(pd, 0, 0, 8, 8).a == 255 && cel_px(pd, 0, 0, 12, 12).a == 255, "pressure: a firm press paints the full brush")
+	history_undo(pd)
+	history_undo(pd)
+
+	// opacity: a half press paints at about half strength, and pressing harder over it strengthens it
+	opts.pressure = .Opacity
+	opts.brush_size = 1
+	press(0.5)
+	begin_drag(0, {2, 2})
+	a := cel_px(pd, 0, 0, 2, 2).a
+	check(a > 110 && a < 145, "pressure: a half press paints at half opacity")
+	press(1)
+	update_drag({3, 2})
+	update_drag({3, 2})
+	update_drag({2, 2})
+	strong := cel_px(pd, 0, 0, 2, 2).a
+	press(0.1)
+	update_drag({3, 2})
+	update_drag({2, 2})
+	check(strong > a && cel_px(pd, 0, 0, 2, 2).a == strong, "pressure: a lighter touch never weakens what the stroke painted")
+	end_drag()
+
+	// lifting the pen ends the stroke a moment before the mouse release does: the end must not paint the full brush
+	opts.pressure = .Size
+	opts.brush_size = 7
+	press(0.1)
+	begin_drag(0, {4, 10})
+	pen.touching, pen.pressure = false, 0
+	update_drag({8, 10})
+	end_drag()
+	check(cel_px(pd, 0, 0, 8, 10).a == 255 && cel_px(pd, 0, 0, 8, 12).a == 0, "pressure: lifting the pen doesn't paint the full brush at the end")
+	history_undo(pd)
+	opts.brush_size = 1
+
+	// the eraser takes away as much as the pen presses
+	opts.pressure = .Opacity
+	cur_tool = .Eraser
+	stroke_begin(false, black, black)
+	brush_stamp(8, 2)
+	stroke_end()
+	press(0.5)
+	begin_drag(0, {8, 2})
+	end_drag()
+	a = cel_px(pd, 0, 0, 8, 2).a
+	check(a > 110 && a < 145, "pressure: a half press erases half")
+
+	// a mouse, or the setting off, paints at full size and strength
+	opts.pressure = .Both
+	cur_tool = .Pencil
+	opts.brush_size = 3
+	pen.in_range, pen.touching = false, false
+	begin_drag(0, {12, 4})
+	end_drag()
+	check(cel_px(pd, 0, 0, 11, 3).a == 255 && cel_px(pd, 0, 0, 13, 5).a == 255, "pressure: a mouse paints at full size and opacity")
+	opts.pressure = .Off
+	press(0.1)
+	begin_drag(0, {12, 12})
+	end_drag()
+	check(cel_px(pd, 0, 0, 11, 11).a == 255 && cel_px(pd, 0, 0, 13, 13).a == 255, "pressure: Off ignores the pen")
+	// shapes ignore it too
+	opts.pressure = .Both
+	press(0.1)
+	cur_tool = .Line
+	begin_drag(0, {0, 14})
+	update_drag({6, 14})
+	end_drag()
+	check(cel_px(pd, 0, 0, 3, 13).a == 255 && cel_px(pd, 0, 0, 3, 15).a == 255, "pressure: the line tool keeps the full brush")
+	close_doc(pd)
 }

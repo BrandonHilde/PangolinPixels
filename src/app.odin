@@ -31,6 +31,7 @@ opts := Options {
 	sym_guides  = true,
 	ink         = .Normal,
 	pattern     = .Solid,
+	pressure    = .Size,
 }
 
 // Colours painted with lately, newest first

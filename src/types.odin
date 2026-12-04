@@ -228,6 +228,14 @@ PATTERN_NAMES := [Pattern]string {
 	.Diag        = "Diagonal",
 }
 
+// What a tablet pen's pressure changes in freehand strokes (pencil, eraser, spray).
+Pressure :: enum {
+	Off,
+	Size,
+	Opacity,
+	Both,
+}
+
 Tile_Mode :: enum {
 	Off,
 	X,
@@ -250,6 +258,7 @@ Options :: struct {
 	tile:        Tile_Mode,
 	ink:         Ink,
 	pattern:     Pattern,
+	pressure:    Pressure, // a tablet setting, not part of a brush: kept in the preferences
 	onion:       bool,
 	onion_prev:  int, // show the previous frame (0 / 1)
 	onion_next:  int, // show the next frame (0 / 1)
