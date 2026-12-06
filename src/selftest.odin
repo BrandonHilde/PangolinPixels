@@ -644,6 +644,7 @@ selftest :: proc() -> int {
 	}
 
 	selftest_pressure()
+	selftest_macros()
 	check(icons_ok(), "the app icon is there at every size")
 	fmt.printf("== %d failures ==\n", fails)
 	return fails
@@ -1144,4 +1145,116 @@ selftest_pressure :: proc() {
 	end_drag()
 	check(cel_px(pd, 0, 0, 3, 13).a == 255 && cel_px(pd, 0, 0, 3, 15).a == 255, "pressure: the line tool keeps the full brush")
 	close_doc(pd)
+}
+
+// Macro nodes (macros.odin): the catalogue covers every command, and a macro is one undo step that a failing step
+// takes back whole. The MCP server runs its operations this same way.
+@(private = "file")
+selftest_macros :: proc() {
+	// every command is a node, stands behind a node with settings, or is left out on purpose
+	covered: #sparse [Cmd]bool
+	for c in MACRO_CMDS do covered[c.cmd] = true
+	for n in MACRO_CMD_NODES {
+		covered[n.cmd] = true
+		check(macro_def_find(n.id) != nil, fmt.tprintf("macros: %v's node %s is in the catalogue", n.cmd, n.id))
+	}
+	for c in MACRO_CMD_EXCLUDED do covered[c] = true
+	for c in Cmd {
+		if (c >= .Tool_Pencil && c <= .Tool_Zoom) || (c >= .Ws_First && c <= .Ws_Last) || (c >= .Recent_First && c <= .Recent_Last) do continue
+		if !covered[c] do check(false, fmt.tprintf("macros: command %v is a node or left out on purpose", c))
+	}
+	defs := macro_catalogue()
+	unique := true
+	for &a, i in defs do for &b in defs[i + 1:] do if a.id == b.id do unique = false
+	check(unique && len(defs) > 100, "macros: node ids are unique")
+	for t in Tool.Pencil ..= Tool.Zoom {
+		id, ok := macro_cmd_id(Cmd(int(Cmd.Tool_Pencil) + int(t)))
+		check(ok && macro_def_find(id) != nil, fmt.tprintf("macros: picking %v is a node", t))
+	}
+
+	white := Color{255, 255, 255, 255}
+	red := Color{220, 30, 30, 255}
+	md := doc_new(20, 12, "macros")
+	append(&docs, md)
+	doc = md
+	for &p in md.layers[0].cels[0].pix do p = white
+
+	// held history: edits while a macro runs share one snapshot
+	history_push(md)
+	md.history_hold += 1
+	n := len(md.undo)
+	history_push(md)
+	history_discard(md)
+	history_revert(md)
+	check(len(md.undo) == n, "macros: held history takes no snapshots and drops none")
+	md.history_hold -= 1
+	history_revert(md)
+	check(len(md.undo) == n - 1 && len(md.redo) == 0, "macros: history_revert drops the snapshot without a redo step")
+
+	// running: one undo step
+	undo0 := len(md.undo)
+	m := macro_new("Fill box")
+	n1 := macro_add_node(m, "sel.Rect", 200, 0)
+	for kv in ([?][2]string{{"x", "4"}, {"y", "2"}, {"w", "5"}, {"h", "6"}, {"units", "pixels"}}) do macro_set_arg(m, n1, kv[0], kv[1])
+	n2 := macro_add_node(m, "edit.Fill", 400, 0)
+	macro_set_arg(m, n2, "color", "#dc1e1e")
+	n3 := macro_add_node(m, "cmd.Deselect", 600, 0)
+	macro_link(m, macro_start(m), n1.id)
+	macro_link(m, n1.id, n2.id)
+	macro_link(m, n2.id, n3.id)
+	rok, rmsg, _ := macro_run(m)
+	check(rok, fmt.tprintf("macros: a macro runs (%s)", rmsg))
+	check(cel_px(md, 0, 0, 8, 7) == red && cel_px(md, 0, 0, 9, 7) == white && cel_px(md, 0, 0, 4, 1) == white && md.sel == nil, "macros: the macro selected a box, filled it and deselected")
+	check(len(md.undo) == undo0 + 1 && md.history_hold == 0, "macros: a macro is one undo step")
+	history_undo(md)
+	check(cel_px(md, 0, 0, 8, 7) == white, "macros: one undo takes the whole macro back")
+	history_redo(md)
+	check(cel_px(md, 0, 0, 8, 7) == red, "macros: redo brings it back")
+	macro_free(m)
+
+	// a failing step puts everything back, the palette and the current layer too, and says where it stopped
+	undo1 := len(md.undo)
+	pal0 := len(md.palette)
+	bad := macro_new("Fails")
+	f1 := macro_add_node(bad, "edit.Fill", 200, 0)
+	macro_set_arg(bad, f1, "color", "#1e3cdc")
+	f2 := macro_add_node(bad, "palette.Preset", 400, 0)
+	macro_set_arg(bad, f2, "preset", "Game Boy")
+	f3 := macro_add_node(bad, "cmd.Layer_New", 600, 0)
+	f4 := macro_add_node(bad, "layer.Pick", 800, 0)
+	macro_set_arg(bad, f4, "name", "no such layer")
+	macro_link(bad, macro_start(bad), f1.id)
+	macro_link(bad, f1.id, f2.id)
+	macro_link(bad, f2.id, f3.id)
+	macro_link(bad, f3.id, f4.id)
+	fok, fmsg, fat := macro_run(bad)
+	check(!fok && fat == f4.id && strings.contains(fmsg, "no layer called"), "macros: a failing step stops the macro and names the step")
+	check(cel_px(md, 0, 0, 0, 0) == white && len(md.undo) == undo1 && md.history_hold == 0, "macros: a failed macro leaves the sprite as it was")
+	check(len(md.layers) == 1 && md.active_layer == 0 && len(md.palette) == pal0, "macros: a failed macro puts back the layers, the current layer and the palette")
+	macro_free(bad)
+
+	// nodes that need something say so instead of doing nothing
+	fails :: proc(id: string, kv: ..string) -> bool {
+		m := macro_new("one")
+		defer macro_free(m)
+		n := macro_add_node(m, id, 200, 0)
+		for i := 0; i + 1 < len(kv); i += 2 do macro_set_arg(m, n, kv[i], kv[i + 1])
+		macro_link(m, macro_start(m), n.id)
+		ok, _, _ := macro_run(m)
+		return !ok
+	}
+	check(fails("cmd.Layer_Merge") && fails("cmd.Layer_Del") && fails("cmd.Frame_Del") && fails("cmd.Crop_Sel"), "macros: commands with nothing to work on fail")
+	check(fails("sel.Color", "color", "#00ff00"), "macros: a selection of no pixels fails (it would mean everything)")
+	check(!doc_merge_down(md), "merge down on the bottom layer does nothing")
+
+	// a settings node: canvas size around an anchor
+	cs := macro_new("Canvas")
+	c1 := macro_add_node(cs, "image.Canvas_Size", 200, 0)
+	macro_set_arg(cs, c1, "width", "24")
+	macro_set_arg(cs, c1, "anchor", "right")
+	macro_link(cs, macro_start(cs), c1.id)
+	cok, _, _ := macro_run(cs)
+	check(cok && md.w == 24 && md.h == 12 && cel_px(md, 0, 0, 12, 7) == red && cel_px(md, 0, 0, 3, 7).a == 0, "macros: Canvas Size keeps the sprite at its anchor")
+	macro_free(cs)
+	close_doc(md)
 }

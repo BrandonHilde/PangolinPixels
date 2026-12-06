@@ -143,6 +143,10 @@ doc_clamp :: proc(d: ^Doc) {
 }
 
 history_push :: proc(d: ^Doc) {
+	if d.history_hold > 0 {
+		d.modified = true
+		return
+	}
 	append(&d.undo, state_clone(&d.s))
 	for len(d.undo) > MAX_UNDO {
 		state_destroy(&d.undo[0])
@@ -157,10 +161,20 @@ history_push :: proc(d: ^Doc) {
 
 // Drop the most recent undo entry (used when a stroke turned out to change nothing).
 history_discard :: proc(d: ^Doc) {
-	if len(d.undo) > 0 {
+	if d.history_hold == 0 && len(d.undo) > 0 {
 		s := pop(&d.undo)
 		state_destroy(&s)
 	}
+}
+
+// Restore the most recent snapshot without keeping a redo entry (a macro that failed).
+history_revert :: proc(d: ^Doc) {
+	if d.history_hold > 0 || len(d.undo) == 0 {
+		return
+	}
+	state_destroy(&d.s)
+	d.s = pop(&d.undo)
+	doc_clamp(d)
 }
 
 history_undo :: proc(d: ^Doc) -> bool {
@@ -411,7 +425,7 @@ doc_move_layer_to :: proc(d: ^Doc, from, to: int) -> bool {
 doc_merge_down :: proc(d: ^Doc) -> bool {
 	i := d.active_layer
 	if d.layers[i].is_group do return doc_merge_group(d)
-	if layer_merge_target(d) != i - 1 {
+	if t := layer_merge_target(d); t < 0 || t != i - 1 { // (the bottom layer has nothing below: -1 is i - 1 there)
 		return false
 	}
 	history_push(d)

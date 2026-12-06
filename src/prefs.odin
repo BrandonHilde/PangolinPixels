@@ -34,6 +34,7 @@ prefs_save :: proc() {
 	fmt.sbprintf(&sb, "sym_guides=%d\n", b2i(opts.sym_guides))
 	fmt.sbprintf(&sb, "show_checks=%d\n", b2i(opts.show_checks))
 	files_prefs_write(&sb)
+	api_prefs_write(&sb)
 	fmt.sbprintf(&sb, "preview=%d\n", b2i(show_preview))
 	fmt.sbprintf(&sb, "grid_w=%d\n", opts.grid_w)
 	fmt.sbprintf(&sb, "grid_h=%d\n", opts.grid_h)
@@ -73,7 +74,7 @@ prefs_load :: proc() {
 			tool_groups_parse(sval)
 			continue
 		}
-		if files_prefs_read(key, sval) {
+		if files_prefs_read(key, sval) || api_prefs_read(key, sval) {
 			continue
 		}
 		if key == "brush_preset" {

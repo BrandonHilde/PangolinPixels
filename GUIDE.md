@@ -111,5 +111,57 @@ The color variables in `:root` also drive the parts the program draws itself (ca
 dialogs, menus). Icons are SVG files in `assets/icons` (shared with Pangolin Paints), built into the executable and
 drawn as a font (`font-family: icons`), so `color` and `font-size` style them like text.
 
+## AI agents
+AI agents such as Claude can use Pangolin Pixels as an API, through the [Model Context Protocol](https://modelcontextprotocol.io)
+or plain HTTP. There are two ways to connect one.
+
+### Local API: the app you have open
+Turn on **Edit > Preferences > Local API access for AI agents**. While it's on, the app answers on
+`http://127.0.0.1:7840`, an address only this computer can reach. Web pages can't use it, and it's off until you turn it on.
+The agent works on the sprite in front of you, so you watch each change as it happens, and Edit > Undo takes back
+anything it did. The status bar says what the agent just did.
+
+Nothing needs installing: click **Copy for agent** in Preferences and paste the sentence to your agent. It tells the
+agent the address, and the agent reads the instructions from the app itself (`GET http://127.0.0.1:7840/` explains every
+tool and how to call it, with `curl` examples). Agents that speak MCP can use `http://127.0.0.1:7840/mcp` instead, for
+example `claude mcp add --transport http pangolin-pixels http://127.0.0.1:7840/mcp`. Each Pangolin app has its own port
+(Pixels 7840, Paints 7841, Scales 7842); change it in Preferences if another program already uses it.
+
+### MCP: the agent starts its own copy
+An MCP client can start the program itself with `--mcp` and talk to it over standard input and output:
+
+- `PangolinPixels --mcp` runs with no window. The agent gets its own sprites to work on. Your settings are read,
+  and nothing of yours is changed. Good for automation, such as working through a folder of files.
+- `PangolinPixels --mcp --show` opens the usual window as well. The window closes when the agent's session ends, asking first
+  if anything is unsaved.
+
+To add it to Claude Code (use the full path to the program; on Windows `PangolinPixels-console.exe`, on macOS
+`PangolinPixels.app/Contents/MacOS/PangolinPixels`):
+
+```sh
+claude mcp add pangolin-pixels -- /path/to/PangolinPixels --mcp
+```
+
+Other MCP clients (Claude Desktop and so on) take the same command in their settings:
+
+```json
+{ "mcpServers": { "pangolin-pixels": { "command": "/path/to/PangolinPixels", "args": ["--mcp"] } } }
+```
+
+### What the agent can do
+Both ways offer the same tools:
+
+| Tool | What it does |
+|---|---|
+| `document_info` | The sprite as JSON: size, file, layers (bottom first), frames and tags, selection, colors, palette |
+| `get_image`, `read_pixels` | See the sprite (a PNG, scaled up so each pixel shows), or exact pixel colors |
+| `list_operations`, `run_operations` | Selections, fills, outlines, color replacement, filters, palettes, image and canvas size, pixelate, layers, frames, tags and export. A list of them runs as one undo step, and if one fails the sprite is put back |
+| `set_pixels` | Exact pixels: a list of points and colors, or rows of characters with a color legend |
+| `draw_line`, `draw_rect`, `draw_ellipse`, `draw_curve`, `bucket_fill`, `spray` | The drawing tools, with brush size, patterns, dithering, ink modes, mirror and wrap |
+| `new_document`, `open_document`, `save_document`, `export_image` | Files: Pixels' own format, PNG and GIF (sprite sheets and PNG sequences through `file.Export`) |
+| `list_documents`, `switch_document`, `close_document`, `undo`, `redo`, `history` | Open sprites and history: `history` lists the agent's changes, and `undo` can go back to just after one |
+
+Each tool call that changes the sprite is one step in Edit > Undo.
+
 ## License
 BSD 3-Clause. See [LICENSE](LICENSE).

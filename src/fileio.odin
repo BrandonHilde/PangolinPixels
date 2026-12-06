@@ -136,7 +136,7 @@ when ODIN_OS != .Windows {
 	}
 
 	run_dialog :: proc(cmd: []string) -> (stdout: string, exit_code: int, err: os.Error) {
-		state, out, _ := os.process_exec({command = cmd}, context.temp_allocator) or_return
+		state, out := process_exec_responsive(cmd) or_return // the window keeps answering while the picker is open
 		return string(out), state.exit_code, nil
 	}
 
@@ -742,26 +742,41 @@ export_frame_range :: proc(d: ^Doc) -> (lo, hi: int) {
 
 export_run :: proc(format: Export_Format, scale: int, _unused: bool) {
 	d := doc
-	scale := clamp(scale, 1, 32)
 	base := name_str(&d.title)
 	if d.path != "" {
 		base = path_stem(d.path)
 	}
+	p: string
+	ok: bool
 	switch format {
 	case .PNG:
-		p, ok := native_dialog(true, "Export PNG", FILTERS_PNG[:], "png", fmt.tprintf("%s.png", base))
-		if !ok do return
-		defer delete(p)
-		pix := frame_pixels_scaled(d, d.active_frame, scale)
-		if save_png(p, pix, d.w * scale, d.h * scale) {
-			set_statusf("Exported %s", path_basename(p))
-		} else {
-			show_message("Export", "Failed to write PNG.")
-		}
+		p, ok = native_dialog(true, "Export PNG", FILTERS_PNG[:], "png", fmt.tprintf("%s.png", base))
 	case .Sheet:
-		p, ok := native_dialog(true, "Export sprite sheet", FILTERS_PNG[:], "png", fmt.tprintf("%s_sheet.png", base))
-		if !ok do return
-		defer delete(p)
+		p, ok = native_dialog(true, "Export sprite sheet", FILTERS_PNG[:], "png", fmt.tprintf("%s_sheet.png", base))
+	case .GIF:
+		p, ok = native_dialog(true, "Export GIF", FILTERS_GIF[:], "gif", fmt.tprintf("%s.gif", base))
+	case .Sequence:
+		p, ok = native_dialog(true, "Export PNG sequence (base name)", FILTERS_PNG[:], "png", fmt.tprintf("%s.png", base))
+	}
+	if !ok do return
+	defer delete(p)
+	if wok, msg := export_write(d, format, p, scale); wok {
+		set_status(msg)
+	} else {
+		show_message(format == .Sequence ? "Export failed" : "Export", fmt.tprintf("%s.", msg))
+	}
+}
+
+// Writes the export to `path` without asking anything (a PNG sequence: `path` without its extension, then _000.png ...).
+// `msg` says what was written, or why it failed.
+export_write :: proc(d: ^Doc, format: Export_Format, path: string, scale: int) -> (ok: bool, msg: string) {
+	scale := clamp(scale, 1, 32)
+	switch format {
+	case .PNG:
+		pix := frame_pixels_scaled(d, d.active_frame, scale)
+		if !save_png(path, pix, d.w * scale, d.h * scale) do return false, "Failed to write PNG"
+		return true, fmt.tprintf("Exported %s", path_basename(path))
+	case .Sheet:
 		lo, hi := export_frame_range(d)
 		n := hi - lo + 1
 		cols, rows := n, 1
@@ -786,26 +801,14 @@ export_run :: proc(format: Export_Format, scale: int, _unused: bool) {
 				}
 			}
 		}
-		if save_png(p, sheet, sw, sh) {
-			set_statusf("Exported %d frames to %s", n, path_basename(p))
-		} else {
-			show_message("Export", "Failed to write PNG.")
-		}
+		if !save_png(path, sheet, sw, sh) do return false, "Failed to write PNG"
+		return true, fmt.tprintf("Exported %d frames to %s", n, path_basename(path))
 	case .GIF:
-		p, ok := native_dialog(true, "Export GIF", FILTERS_GIF[:], "gif", fmt.tprintf("%s.gif", base))
-		if !ok do return
-		defer delete(p)
 		data := gif_encode(d, scale, export_gif_loop)
-		if write_file(p, data) {
-			set_statusf("Exported %s", path_basename(p))
-		} else {
-			show_message("Export", "Failed to write GIF.")
-		}
+		if data == nil || !write_file(path, data) do return false, "Failed to write GIF"
+		return true, fmt.tprintf("Exported %s", path_basename(path))
 	case .Sequence:
-		p, ok := native_dialog(true, "Export PNG sequence (base name)", FILTERS_PNG[:], "png", fmt.tprintf("%s.png", base))
-		if !ok do return
-		defer delete(p)
-		stem := p[:len(p) - len(path_ext(p))]
+		stem := path[:len(path) - len(path_ext(path))]
 		lo, hi := export_frame_range(d)
 		count := 0
 		for f in lo ..= hi {
@@ -815,12 +818,12 @@ export_run :: proc(format: Export_Format, scale: int, _unused: bool) {
 				count += 1
 			}
 		}
-		if total := hi - lo + 1; count == total {
-			set_statusf("Exported %d PNG files", count)
-		} else {
-			show_message("Export failed", fmt.tprintf("Only %d of the %d PNG files could be written.", count, total))
+		if total := hi - lo + 1; count != total {
+			return false, fmt.tprintf("Only %d of the %d PNG files could be written", count, total)
 		}
+		return true, fmt.tprintf("Exported %d PNG files", count)
 	}
+	return false, "unknown format"
 }
 
 // ---------------------------------------------------------------------------

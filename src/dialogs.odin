@@ -635,7 +635,7 @@ dlg_grid :: proc() {
 BG_MODE_NAMES := [?]string{"Checkerboard", "Black", "White", "Gray", "Custom color"}
 
 dlg_prefs :: proc() {
-	c := dialog_frame("Preferences", 280, 110)
+	c := dialog_frame("Preferences", 330, 110 + 8 + API_PREFS_H)
 	y := c.y
 	BG_TIP :: "What shows behind transparent pixels. It is only a guide and is not part of the sprite."
 	tip_text(c.x, y + 3, "Canvas background", C_TEXT, {"Canvas background", BG_TIP})
@@ -647,6 +647,8 @@ dlg_prefs :: proc() {
 	checkbox(c.x, y, "Show pixel grid when zoomed in", &opts.pixel_grid, {"Pixel grid", "Draw thin lines between the sprite's pixels when zoomed in far enough (Ctrl+Shift+')."})
 	y += 16
 	checkbox(c.x, y, "Show mirror guides", &opts.sym_guides, {"Mirror guides", "Draw the lines that drawing is mirrored across, while Mirror is on."})
+	y += 24
+	api_prefs_ui(c.x, y, c.w)
 	ok, cancel := dialog_buttons(c, "Keep these settings (Enter).")
 	if cancel {
 		dialog_close()

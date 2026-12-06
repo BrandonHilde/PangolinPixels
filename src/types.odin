@@ -98,6 +98,7 @@ Sel_Edge :: struct {
 Doc :: struct {
 	using s:                     State,
 	undo, redo:                  [dynamic]State,
+	history_hold:                int, // above 0 while a macro runs: its edits share the one snapshot taken before it
 	active_layer, active_frame:  int,
 	path:                        string, // empty if never saved
 	title:                       Name,

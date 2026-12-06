@@ -29,6 +29,11 @@ pick the frame), `--size WxH`, `--scale N` (percent, not saved), `--menu N` (ope
 `--hover "frame:x,y"` (the pointer rests there from that frame on, for checking tooltips with `--shot`),
 `--convert image` (open the pixel-art converter).
 
+`--mcp` serves AI agents over stdin/stdout (the Model Context Protocol, see the [guide](GUIDE.md#ai-agents)), with no
+window; add `--show` for the window too. Edit > Preferences > Local API access serves the same tools from the open app
+over HTTP. The server is `libs/shared/src/mcp.odin` and `api.odin`; Pixels' side (document tools and the
+drawing tools) is `src/mcp_app.odin`, and its operations are the macro nodes in `src/macros.odin`.
+
 ## Releases
 A tag such as `v0.9.0-beta` (matching `APP_VERSION` in `src/brand.odin`) runs `.github/workflows/release.yml`: it builds Windows, macOS and Linux bundles, runs `--selftest` inside each, and makes a draft GitHub release to try before publishing. Actions > Release > Run workflow builds the bundles without releasing. The workflow and the packaging script (`libs/shared/release/package.sh`) live in [PangolinShared](https://github.com/BrandonHilde/PangolinShared).
 
