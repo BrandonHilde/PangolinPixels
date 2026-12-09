@@ -154,6 +154,15 @@ menu_build :: proc(idx: int) {
 		item(doc.layers[doc.active_layer].is_group ? "Merge Group" : "Merge Down", cmd = .Layer_Merge)
 		item("Flatten", cmd = .Layer_Flatten)
 		popup_sep()
+		{
+			what := doc.layers[doc.active_layer].is_group ? "Group" : "Layer"
+			item(fmt.tprintf("Flip %s Horizontal", what), cmd = .Layer_Flip_H)
+			item(fmt.tprintf("Flip %s Vertical", what), cmd = .Layer_Flip_V)
+			item(fmt.tprintf("Rotate %s 90 CW", what), cmd = .Layer_Rotate_CW)
+			item(fmt.tprintf("Rotate %s 90 CCW", what), cmd = .Layer_Rotate_CCW)
+			item(fmt.tprintf("Rotate %s 180", what), cmd = .Layer_Rotate_180)
+		}
+		popup_sep()
 		item("Properties...", cmd = .Layer_Props)
 		item("Toggle Visibility", cmd = .Layer_Vis)
 		item("Toggle Lock", cmd = .Layer_Lock)
@@ -1138,8 +1147,8 @@ panel_filter_list :: proc(list: Rect) {
 		filter_drag_pushed = false
 	}
 
-	if ui_hover(inner) && !hover_slider && ui.wheel != 0 {
-		filter_scroll = clamp(filter_scroll - i32(ui.wheel) * 18, 0, max_scroll)
+	if wh := wheel_for_scroll(); ui_hover(inner) && !hover_slider && wh != 0 {
+		filter_scroll = clamp(filter_scroll - i32(wh) * 18, 0, max_scroll)
 	}
 
 	if act_toggle >= 0 {

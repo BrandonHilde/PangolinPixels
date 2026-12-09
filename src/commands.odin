@@ -67,6 +67,11 @@ Cmd :: enum {
 	Layer_Ungroup,
 	Layer_Vis,
 	Layer_Lock,
+	Layer_Flip_H,
+	Layer_Flip_V,
+	Layer_Rotate_CW,
+	Layer_Rotate_CCW,
+	Layer_Rotate_180,
 	// frame
 	Frame_New,
 	Frame_Dup,
@@ -588,6 +593,16 @@ run_cmd :: proc(cmd: Cmd) {
 	case .Layer_Lock:
 		l := &doc.layers[doc.active_layer]
 		l.locked = !l.locked
+	case .Layer_Flip_H:
+		layer_transform_cmd(doc, .Flip_H)
+	case .Layer_Flip_V:
+		layer_transform_cmd(doc, .Flip_V)
+	case .Layer_Rotate_CW:
+		layer_transform_cmd(doc, .Rot_CW)
+	case .Layer_Rotate_CCW:
+		layer_transform_cmd(doc, .Rot_CCW)
+	case .Layer_Rotate_180:
+		layer_transform_cmd(doc, .Rot_180)
 
 	case .Frame_New:
 		doc_add_frame(doc, false)

@@ -126,6 +126,16 @@ cmd_help :: proc(c: Cmd) -> string {
 		return "Show or hide the current layer. A hidden layer is left out of exports too."
 	case .Layer_Lock:
 		return "Lock or unlock the current layer. Tools can't change a locked layer."
+	case .Layer_Flip_H:
+		return "Mirror the current layer left to right around the middle of the sprite, in all frames. A group does the layers in it. The other layers and the canvas stay as they are."
+	case .Layer_Flip_V:
+		return "Mirror the current layer top to bottom around the middle of the sprite, in all frames. A group does the layers in it. The other layers and the canvas stay as they are."
+	case .Layer_Rotate_CW:
+		return "Turn the current layer a quarter turn clockwise around the middle of the sprite, in all frames. A group does the layers in it. The other layers and the canvas stay as they are. On a sprite that isn't square, what turns past the edge is cut off."
+	case .Layer_Rotate_CCW:
+		return "Turn the current layer a quarter turn counter-clockwise around the middle of the sprite, in all frames. A group does the layers in it. The other layers and the canvas stay as they are. On a sprite that isn't square, what turns past the edge is cut off."
+	case .Layer_Rotate_180:
+		return "Turn the current layer upside down around the middle of the sprite, in all frames. A group does the layers in it. The other layers and the canvas stay as they are."
 	case .Frame_New:
 		return "Add an empty frame after the current one."
 	case .Frame_Dup:

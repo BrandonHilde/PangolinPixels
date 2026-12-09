@@ -65,6 +65,10 @@ for building it yourself, [DEVELOPING.md](DEVELOPING.md).
   2-64 colors, the current palette, or any preset), with optional ordered or Floyd-Steinberg dithering and a live preview.
 - **Sprite ops**: canvas size (with anchor), scale, rotate, flip, trim, outline, hue/saturation/brightness (live
   preview), invert, grayscale, replace color.
+- **Layer flip and rotate**: Layer > Flip Layer Horizontal / Vertical and Rotate Layer 90 CW / 90 CCW / 180 change
+  the current layer (a group: the layers in it) in every frame, around the middle of the sprite, and leave the other
+  layers and the canvas alone. On a sprite that isn't square, what a quarter turn moves past the edge is cut off.
+  (Edit > Flip does the current cel or the selection; Sprite > Rotate and Flip do every layer.)
 - **Files**: native `.pxl` project, PNG / JPG (built-in decoder: progressive, CMYK, EXIF rotation, any size) / WebP (lossy, lossless, first frame of an animation) / BMP / TGA / GIF / QOI import,
   import as layer, import sprite sheet; export PNG, sprite sheet, PNG sequence, animated GIF (median-cut quantiser).
   Multiple documents in tabs; unsaved-change prompts; 256 steps of undo. A sprite is at most 8192 x 8192 pixels.

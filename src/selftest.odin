@@ -575,6 +575,42 @@ selftest :: proc() -> int {
 	}
 	check(stable, "every percentage survives the trip through the stored value")
 
+	// --- flipping and turning one layer ---
+	{
+		xd := doc_new(6, 4, "xform")
+		append(&docs, xd)
+		doc = xd
+		red := Color{220, 30, 30, 255}
+		blue := Color{30, 60, 220, 255}
+		cel_write(xd, 0, 0)[0] = blue // the bottom layer, left alone
+		doc_add_layer(xd)
+		doc_add_frame(xd, false)
+		cel_write(xd, 1, 0)[1 * 6 + 1] = red
+		cel_write(xd, 1, 1)[0 * 6 + 2] = red
+		ok, _ := layer_transform(xd, .Flip_H)
+		check(ok && color_eq(cel_px(xd, 1, 0, 4, 1), red) && cel_px(xd, 1, 0, 1, 1).a == 0, "a layer flips around the sprite's middle")
+		check(color_eq(cel_px(xd, 1, 1, 3, 0), red), "a layer flip reaches every frame")
+		check(color_eq(cel_px(xd, 0, 0, 0, 0), blue), "a layer flip leaves the other layers")
+		history_undo(xd)
+		check(color_eq(cel_px(xd, 1, 0, 1, 1), red), "undo a layer flip")
+		layer_transform(xd, .Flip_V)
+		check(color_eq(cel_px(xd, 1, 0, 1, 2), red) && color_eq(cel_px(xd, 1, 1, 2, 3), red), "a vertical layer flip")
+		history_undo(xd)
+		// 6 x 4: a quarter turn keeps the middle (3, 2): (1, 1) goes to (1 + 4 - 1 - 1, -1 + 1) = (3, 0)
+		layer_transform(xd, .Rot_CW)
+		check(color_eq(cel_px(xd, 1, 0, 3, 0), red), "a layer turns a quarter clockwise")
+		layer_transform(xd, .Rot_CCW)
+		check(color_eq(cel_px(xd, 1, 0, 1, 1), red) && color_eq(cel_px(xd, 1, 1, 2, 0), red), "and back counter-clockwise")
+		layer_transform(xd, .Rot_180)
+		check(color_eq(cel_px(xd, 1, 0, 4, 2), red), "a layer turns upside down")
+		history_undo(xd)
+		xd.layers[1].locked = true
+		ok, _ = layer_transform(xd, .Flip_H)
+		check(!ok && color_eq(cel_px(xd, 1, 0, 1, 1), red), "a locked layer doesn't flip")
+		xd.layers[1].locked = false
+		doc = d
+	}
+
 	// --- layer groups ---
 	{
 		gd := doc_new(4, 1, "groups")
