@@ -19,7 +19,7 @@
   <a href="DEVELOPING.md">For developers</a>
 </p>
 
-![Pangolin Pixels with a pixel-art pangolin open](docs/screenshots/pixels-editor.png)
+![Pangolin Pixels with an animated campfire scene open](docs/screenshots/pixels-editor.png)
 
 ## Download
 
@@ -60,10 +60,28 @@ Each download has an `INSTALL.txt` with the details, including where your settin
 - **Open** PNG, JPG, WebP, GIF, BMP, TGA and QOI images, and **export** PNG, animated GIF, sprite sheets and PNG
   sequences. Pixels' own project files keep every layer and frame.
 
-![Layers and animation frames in Pangolin Pixels](docs/screenshots/pixels-layers-frames.png)
+![Layers and the 16 frames of a walking pangolin in Pangolin Pixels](docs/screenshots/pixels-layers-frames.png)
 
 Every button tells you what it does when you rest the pointer on it, and **F1** lists all the shortcuts. The
 [full guide](GUIDE.md) covers everything in detail.
+
+## Made with Pangolin Pixels
+
+<p align="center">
+  <img src="docs/gallery/campfire.gif" alt="A pangolin toasting a marshmallow at a flickering campfire">
+</p>
+
+<p align="center">
+  <img src="docs/gallery/pangolin-walk.gif" alt="A pangolin walking through a meadow">
+</p>
+
+<p align="center">
+  <img src="docs/gallery/item-icons.png" alt="24 item icons: potions, gems, mushrooms, books and more">
+</p>
+
+Open them in Pangolin Pixels to see every layer and frame: [campfire.pxl](docs/gallery/campfire.pxl),
+[pangolin-walk.pxl](docs/gallery/pangolin-walk.pxl) and [item-icons.pxl](docs/gallery/item-icons.pxl). An AI agent drew
+these through the app's built-in [MCP server](GUIDE.md#ai-agents).
 
 ## The Pangolin family
 
